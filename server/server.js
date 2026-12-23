@@ -52,6 +52,22 @@ if (process.env.NODE_ENV === 'development') {
   app.use(morgan('dev'));
 }
 
+// Run after CORS so browsers can read outages and preflight requests still work.
+if (process.env.VERCEL === '1') {
+  app.use(async (req, res, next) => {
+    try {
+      await connectDB();
+    } catch (error) {
+      console.error('Database connection failed', error.code || error.name);
+      return res.status(503).json({
+        success: false,
+        message: 'Database temporarily unavailable. Please try again later.',
+      });
+    }
+    next();
+  });
+}
+
 // Routes
 app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/documents', require('./routes/documentRoutes'));
@@ -104,7 +120,10 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 5000;
 
 if (process.env.VERCEL !== '1') {
-  connectDB();
+  connectDB().catch((error) => {
+    console.error('Database connection failed', error.code || error.name);
+    process.exit(1);
+  });
   startCronJobs();
 
   app.listen(PORT, () => {
