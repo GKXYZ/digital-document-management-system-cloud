@@ -58,7 +58,12 @@ if (process.env.VERCEL === '1') {
     try {
       await connectDB();
     } catch (error) {
-      console.error('Database connection failed', error.code || error.name);
+      const reason = /bad auth|authentication failed/i.test(error.message)
+        ? 'authentication rejected'
+        : /paused|not yet ready|initializing/i.test(error.message)
+          ? 'cluster unavailable'
+          : error.name;
+      console.error('Database connection failed', error.code, reason);
       return res.status(503).json({
         success: false,
         message: 'Database temporarily unavailable. Please try again later.',
