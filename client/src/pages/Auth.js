@@ -39,7 +39,9 @@ const Auth = () => {
     const error = params.get('error');
 
     if (error) {
-      toast.error('Google Authentication failed');
+      toast.error(error === 'google_unavailable'
+        ? 'Google sign-in is not configured yet.'
+        : 'Google authentication failed. Please try again.');
       // Clean up URL
       window.history.replaceState({}, document.title, window.location.pathname);
     } else if (token) {

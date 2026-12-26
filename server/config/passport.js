@@ -3,17 +3,24 @@ const GoogleStrategy = require('passport-google-oauth20').Strategy;
 const User = require('../models/User');
 const crypto = require('crypto');
 
-passport.use(
+const { GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET } = process.env;
+const configured = Boolean(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET &&
+  !GOOGLE_CLIENT_ID.startsWith('PLACEHOLDER') && !GOOGLE_CLIENT_SECRET.startsWith('PLACEHOLDER'));
+module.exports = { configured };
+
+if (configured) passport.use(
   new GoogleStrategy(
     {
-      clientID: process.env.GOOGLE_CLIENT_ID || 'PLACEHOLDER_CLIENT_ID',
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET || 'PLACEHOLDER_CLIENT_SECRET',
+      clientID: GOOGLE_CLIENT_ID,
+      clientSecret: GOOGLE_CLIENT_SECRET,
       callbackURL: '/api/auth/google/callback',
       proxy: true
     },
     async (accessToken, refreshToken, profile, done) => {
       try {
-        const email = profile.emails[0].value;
+        const primary = profile.emails?.[0];
+        if (!primary?.value || primary.verified !== true) return done(null, false);
+        const email = primary.value.trim().toLowerCase();
         
         // Find user by email
         let user = await User.findOne({ email });

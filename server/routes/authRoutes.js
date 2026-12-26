@@ -112,6 +112,13 @@ router.post(
   resendOTP
 );
 
+const { configured } = require('../config/passport');
+const loginUrl = (process.env.CLIENT_URL || 'http://localhost:3000').split(',')[0].trim().replace(/\/$/, '');
+router.use('/google', (req, res, next) => {
+  if (!configured) return res.redirect(loginUrl + '/login?error=google_unavailable');
+  next();
+});
+
 // @route   GET /api/auth/google
 // @desc    Auth with Google
 router.get('/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
@@ -120,7 +127,7 @@ router.get('/google', passport.authenticate('google', { scope: ['profile', 'emai
 // @desc    Google auth callback
 router.get(
   '/google/callback',
-  passport.authenticate('google', { failureRedirect: '/login?error=auth_failed', session: false }),
+  passport.authenticate('google', { failureRedirect: loginUrl + '/login?error=auth_failed', session: false }),
   googleAuthCallback
 );
 

@@ -7,6 +7,9 @@ test('preflight, database outage, retry and protected routes', async (t) => {
     process.env[key] = 'test-only';
   }
   delete process.env.EMAIL_PASS;
+  delete process.env.GOOGLE_CLIENT_ID;
+  delete process.env.GOOGLE_CLIENT_SECRET;
+  delete process.env.JWT_EXPIRE;
   process.env.VERCEL = '1';
   process.env.CLIENT_URL = 'https://client.example';
   let attempts = 0;
@@ -28,6 +31,14 @@ test('preflight, database outage, retry and protected routes', async (t) => {
   assert.equal((await failed.json()).success, false);
   assert.equal((await fetch(api + '/health')).status, 200);
   assert.equal(attempts, 2);
+  const google = await fetch(api + '/auth/google', { redirect: 'manual' });
+  assert.equal(google.headers.get('location'), 'https://client.example/login?error=google_unavailable');
+  const User = require('../models/User');
+  const jwt = require('jsonwebtoken');
+  const user = new User();
+  const session = jwt.verify(user.getSignedJwtToken(), process.env.JWT_SECRET);
+  assert.equal(session.id, user.id);
+  assert.equal(session.exp - session.iat, 7 * 86400);
   for (const route of ['send-otp', 'resend-otp']) {
     const post = body => fetch(api + '/auth/' + route, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
