@@ -6,6 +6,7 @@ test('preflight, database outage, retry and protected routes', async (t) => {
   for (const key of ['MONGO_URI', 'JWT_SECRET', 'AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY', 'AWS_REGION', 'AWS_S3_BUCKET']) {
     process.env[key] = 'test-only';
   }
+  delete process.env.EMAIL_PASS;
   process.env.VERCEL = '1';
   process.env.CLIENT_URL = 'https://client.example';
   let attempts = 0;
@@ -27,6 +28,15 @@ test('preflight, database outage, retry and protected routes', async (t) => {
   assert.equal((await failed.json()).success, false);
   assert.equal((await fetch(api + '/health')).status, 200);
   assert.equal(attempts, 2);
+  for (const route of ['send-otp', 'resend-otp']) {
+    const post = body => fetch(api + '/auth/' + route, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    assert.equal((await post({})).status, 400);
+    assert.equal((await post({ email: 'invalid' })).status, 400);
+    assert.equal((await post({ email: 'test@example.com' })).status, 503);
+  }
   for (const path of ['/auth/me', '/documents']) {
     assert.equal((await fetch(api + path)).status, 401);
   }

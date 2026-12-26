@@ -10,6 +10,13 @@ const { generateEmailTemplate } = require('../utils/emailTemplate');
 // @route   POST /api/auth/send-otp
 // @access  Public
 const sendOTP = async (req, res) => {
+  if (!validationResult(req).isEmpty()) {
+    return res.status(400).json({ success: false, message: 'Please provide a valid email' });
+  }
+  if ((process.env.VERCEL === '1' || process.env.NODE_ENV === 'production') &&
+      (!process.env.EMAIL_USER || !process.env.EMAIL_PASS)) {
+    return res.status(503).json({ success: false, message: 'Email sign-in is temporarily unavailable.' });
+  }
   console.log('\n===== OTP DEBUG START =====');
   console.log('Request received for /api/auth/send-otp');
   
@@ -88,8 +95,7 @@ const sendOTP = async (req, res) => {
     }
 
     // Generate 6-digit OTP
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    console.log(`Generated OTP: ${otp}`);
+    const otp = crypto.randomInt(100000, 1000000).toString();
     console.log(`OTP expiry time: 5 minutes from now`);
 
     const salt = await bcrypt.genSalt(10);
@@ -149,9 +155,7 @@ const sendOTP = async (req, res) => {
       console.error('File name: authController.js');
       console.error('SMTP error code:', error.code || 'UNKNOWN');
       console.log('===== OTP DEBUG END =====\n');
-      // If email fails to send, we still want to allow testing the UI flow in development
-      // The OTP is logged to the console, so we can use it to login.
-      res.status(200).json({ success: true, message: 'OTP generated (Email sending failed)', userExists });
+      return res.status(502).json({ success: false, message: 'Email could not be sent.' });
     }
   } catch (error) {
     console.error('Send OTP Error:', error);
@@ -504,7 +508,6 @@ const verifyOTP = async (req, res) => {
     const otp = req.body.otp;
     const email = req.body.email?.toLowerCase().trim();
     console.log(`Email received: ${email}`);
-    console.log(`OTP received: ${otp}`);
 
     if (!email || !otp) {
       console.log('Failed: Missing email or OTP');
@@ -521,7 +524,6 @@ const verifyOTP = async (req, res) => {
       return res.status(404).json({ success: false, message: 'OTP session not found or expired. Please request a new one.' });
     }
 
-    console.log(`Stored OTP: ${otpDoc.otp}`);
     console.log(`Stored expiry time: ${new Date(otpDoc.otpExpiry).toISOString()}`);
     console.log(`Current server time: ${new Date().toISOString()}`);
     
@@ -586,6 +588,13 @@ const verifyOTP = async (req, res) => {
 // @route   POST /api/auth/resend-otp
 // @access  Public
 const resendOTP = async (req, res) => {
+  if (!validationResult(req).isEmpty()) {
+    return res.status(400).json({ success: false, message: 'Please provide a valid email' });
+  }
+  if ((process.env.VERCEL === '1' || process.env.NODE_ENV === 'production') &&
+      (!process.env.EMAIL_USER || !process.env.EMAIL_PASS)) {
+    return res.status(503).json({ success: false, message: 'Email sign-in is temporarily unavailable.' });
+  }
   try {
     const { name } = req.body;
     const email = req.body.email?.toLowerCase().trim();
@@ -599,7 +608,7 @@ const resendOTP = async (req, res) => {
     }
 
     // Generate new OTP
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
+    const otp = crypto.randomInt(100000, 1000000).toString();
     const salt = await bcrypt.genSalt(10);
     const hashedOTP = await bcrypt.hash(otp, salt);
 
